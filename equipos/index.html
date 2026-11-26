@@ -6,6 +6,14 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Equipos SM">
+<style>html.lock .wrap{display:none}#gate{display:none}html.lock #gate{display:flex;position:fixed;inset:0;align-items:center;justify-content:center;background:#f6f4ee;font-family:system-ui,sans-serif;z-index:99}
+#gate form{background:#fff;border:1px solid #d8d3c4;border-radius:14px;padding:28px 24px;width:min(320px,90vw);text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.08)}
+#gate img{width:72px;height:72px}#gate h2{margin:10px 0 4px;font-size:20px;color:#1f4d3a}#gate p{margin:0 0 14px;color:#666;font-size:14px}
+#gate input{width:100%;box-sizing:border-box;padding:11px 12px;font-size:16px;border:1px solid #b9b39f;border-radius:8px;margin-bottom:10px}
+#gate button{width:100%;padding:11px;font-size:16px;border:0;border-radius:8px;background:#1f4d3a;color:#fff;cursor:pointer}#gate .err{color:#b3261e;font-size:14px;min-height:18px;margin-top:8px}</style>
+<script>(function(){var H="c4d009f50eb59ff1401b6c277bee8d1873981b08b8653b95c91efa9550434015",S="sm-tenis-2026:";try{if(localStorage.getItem("eq_ok")!==H)document.documentElement.className+=" lock"}catch(e){document.documentElement.className+=" lock"}
+window.__gate=function(f){var v=f.querySelector("input").value;var b=new TextEncoder().encode(S+v);crypto.subtle.digest("SHA-256",b).then(function(d){var x=Array.from(new Uint8Array(d)).map(function(n){return n.toString(16).padStart(2,"0")}).join("");
+if(x===H){try{localStorage.setItem("eq_ok",H)}catch(e){}document.documentElement.className=document.documentElement.className.replace(" lock","")}else{f.querySelector(".err").textContent="Contraseña incorrecta";f.querySelector("input").select()}});return false}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Equipos 2026 por jugador</title>
@@ -162,6 +170,7 @@ textarea.copybox{width:100%;height:120px;font:12px/1.4 ui-monospace,Menlo,Consol
 </style>
 </head>
 <body>
+<div id="gate"><form onsubmit="return __gate(this)"><img src="apple-touch-icon.png" alt="Escudo del Club San Martín"><h2>Equipos 2026</h2><p>Subcomisión de Tenis · Club San Martín</p><input type="password" placeholder="Contraseña" autocomplete="current-password" autofocus><button type="submit">Entrar</button><div class="err"></div></form></div>
 
 <div class="wrap">
   <header>
