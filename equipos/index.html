@@ -21,7 +21,7 @@ if(x===H){try{localStorage.setItem("eq_ok",H)}catch(e){}document.documentElement
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=Archivo+Narrow:wght@600;700&display=swap" rel="stylesheet">
 <style>
-/* Layout: barra de filtros fija arriba, tres vistas (matriz, listado, por equipo) y un panel de detalle que se abre abajo. */
+/* Layout: barra de filtros fija arriba, dos vistas (listado, por equipo) y un panel de detalle que se abre abajo. */
 :root{
   --bg:#F3F6F4; --panel:#FFFFFF; --ink:#15241D; --muted:#5B6B63; --line:#D9E1DC;
   --accent:#17604A; --on-accent:#FFFFFF; --hover:#E8F0EC; --zebra:#F8FAF9;
@@ -202,8 +202,7 @@ textarea.copybox{width:100%;height:120px;font:12px/1.4 ui-monospace,Menlo,Consol
 
   <div class="bar">
     <div class="tabs" role="tablist" aria-label="Vista">
-      <button class="tab" role="tab" id="tab-matriz" data-tab="matriz" aria-selected="true">Matriz</button>
-      <button class="tab" role="tab" id="tab-listado" data-tab="listado" aria-selected="false">Listado</button>
+      <button class="tab" role="tab" id="tab-listado" data-tab="listado" aria-selected="true">Listado</button>
       <button class="tab" role="tab" id="tab-equipos" data-tab="equipos" aria-selected="false">Por equipo</button>
     </div>
     <div class="field" style="display:flex;gap:8px;align-items:center">
@@ -287,7 +286,7 @@ function marks(p,id,age){
   return h;
 }
 function marksTxt(p,id){ var x=tinfo(p,id); return (x.ag?' [agregado]':'')+(x.played?' ['+x.real+' pj]':' [no jugó]'); }
-var ui = {tab:'matriz', sort:'name', all:false, detail:null, col:'', dir:1};
+var ui = {tab:'listado', sort:'name', all:false, detail:null, col:'', dir:1};
 
 function values(k){
   var seen={}, out=[];
@@ -470,10 +469,9 @@ function render(){
   var v = document.getElementById('view');
   if(!S.players.length){
     v.innerHTML = '<div class="empty">Ningún jugador cumple estos filtros. <button type="button" class="btn" id="reset2">Limpiar filtros</button></div>';
-  } else if(ui.tab==='matriz') v.innerHTML = renderMatrix(S);
-  else if(ui.tab==='listado') v.innerHTML = renderList(S);
+  } else if(ui.tab==='listado') v.innerHTML = renderList(S);
   else v.innerHTML = renderTeams(S);
-  document.getElementById('legend').style.display = ui.tab==='matriz' ? '' : 'none';
+  document.getElementById('legend').style.display = 'none';
   Array.prototype.forEach.call(document.querySelectorAll('.chip'), function(c){
     c.setAttribute('aria-pressed', F[c.dataset.k][c.dataset.v] ? 'true' : 'false');
   });
@@ -548,7 +546,7 @@ document.getElementById('edj').addEventListener('change', function(e){ F.edj=e.t
 document.getElementById('sort').addEventListener('change', function(e){ ui.sort=e.target.value; ui.col=''; render(); });
 function fromHash(){
   var h=(location.hash||'').replace('#','');
-  if(h==='matriz'||h==='listado'||h==='equipos'){ ui.tab=h; render(); }
+  if(h==='listado'||h==='equipos'){ ui.tab=h; render(); }
 }
 window.addEventListener('hashchange', fromHash);
 
