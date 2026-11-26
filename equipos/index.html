@@ -188,6 +188,8 @@ textarea.copybox{width:100%;height:120px;font:12px/1.4 ui-monospace,Menlo,Consol
         <select id="minp"><option value="0">Todos</option><option value="1">1 o más</option><option value="5">5 o más</option><option value="10">10 o más</option><option value="15">15 o más</option><option value="20">20 o más</option><option value="30">30 o más</option></select></div>
       <div class="field"><label class="small" for="part">Participación en el equipo</label>
         <select id="part"><option value="">Todas</option><option value="jugo">Jugó</option><option value="nojugo">No jugó</option><option value="ag">Agregados</option><option value="noag">Sin agregados</option></select></div>
+      <div class="field"><label class="small" for="edj">Edad del jugador</label>
+        <select id="edj"><option value="">Todos</option><option value="may">Mayores (18 o más)</option><option value="men">Menores (menos de 18)</option></select></div>
       <span class="sp"></span>
       <button class="btn" id="reset" type="button">Limpiar filtros</button>
       <button class="btn primary" id="refresh" type="button" title="Copia el pedido para pegarlo en el chat con Claude">Actualizar datos</button>
@@ -268,7 +270,7 @@ function short(t){
   return b+' · '+n+(t.letra!=='A' ? ' '+t.letra : '');
 }
 
-var F = {q:'',min:1,minp:0,part:'',anio:0,torneo:{},rama:{},edad:{},nivel:{},res:{}};
+var F = {q:'',min:1,minp:0,part:'',edj:'',anio:0,torneo:{},rama:{},edad:{},nivel:{},res:{}};
 function ageTxt(p){ return p.a==null ? '–' : String(p.a); }
 function pctTxt(st){ return st.pct===null ? '–' : st.pct+'%'; }
 // c[id] = [agregado, ind, ind ganados, ind WO, dobles, dobles ganados, dobles WO]; "jugó" = al menos un partido sin WO en ese equipo
@@ -327,6 +329,7 @@ function compute(){
     if(!m.length || m.length<F.min) return;
     if(stOf(p,m).n<F.minp) return;
     if(nq && p.k.indexOf(nq)<0) return;
+    if(F.edj){ if(p.a==null || (F.edj==='may') !== (p.a>=18)) return; }
     var ids = (ui.all && ui.tab==='listado') ? yearIds(p) : m;
     players.push({p:p, m:m, ids:ids, st:stOf(p,ids), ms:m.reduce(function(o,id){o[id]=1;return o;},{})});
   });
@@ -483,8 +486,8 @@ function render(){
 
 function resetAll(){
   GROUPS.forEach(function(g){F[g[0]]={};});
-  F.q=''; F.min=1; F.minp=0; F.part='';
-  document.getElementById('q').value=''; document.getElementById('min').value='1'; document.getElementById('minp').value='0'; document.getElementById('part').value='';
+  F.q=''; F.min=1; F.minp=0; F.part=''; F.edj='';
+  document.getElementById('q').value=''; document.getElementById('min').value='1'; document.getElementById('minp').value='0'; document.getElementById('part').value=''; document.getElementById('edj').value='';
   render();
 }
 
@@ -541,6 +544,7 @@ document.getElementById('q').addEventListener('input', function(e){ F.q=e.target
 document.getElementById('min').addEventListener('change', function(e){ F.min=+e.target.value; render(); });
 document.getElementById('minp').addEventListener('change', function(e){ F.minp=+e.target.value; render(); });
 document.getElementById('part').addEventListener('change', function(e){ F.part=e.target.value; render(); });
+document.getElementById('edj').addEventListener('change', function(e){ F.edj=e.target.value; render(); });
 document.getElementById('sort').addEventListener('change', function(e){ ui.sort=e.target.value; ui.col=''; render(); });
 function fromHash(){
   var h=(location.hash||'').replace('#','');
