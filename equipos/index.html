@@ -176,6 +176,9 @@ textarea.copybox{width:100%;height:120px;font:12px/1.4 ui-monospace,Menlo,Consol
   #printarea table{width:100%;border-collapse:collapse;font-size:9px}
   #printarea th,#printarea td{border:1px solid #999;padding:2px 4px;text-align:left;vertical-align:top}
   #printarea thead{display:table-header-group}
+  #printarea .tb{break-inside:avoid;page-break-inside:avoid;margin:0 0 12px}
+  #printarea h3{font-size:12px;margin:0;background:#1f3a5f;color:#fff;padding:3px 5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #printarea .ts{font-size:10px;margin:2px 0 3px;color:#333}
   #printarea tr{page-break-inside:avoid}
   @page{size:A4 landscape;margin:10mm}
 }
@@ -526,34 +529,87 @@ function dataDate(){ return document.getElementById('anio').value==='2025' ? '27
 function resTxt(t){ if(!t.r) return ''; var k=t.r.k; return k==='A'?'Ascendió'+(t.r.to?' a '+t.r.to:''):k==='D'?'Descendió'+(t.r.to?' a '+t.r.to:''):k==='M'?'Se mantuvo':k==='P'?'Sin definir':'Sin régimen'; }
 function exportData(){
   if(ui.tab==='equipos'){
-    var S=window.__S, rows=[];
+    var S=window.__S, blocks=[], np=0;
     S.teams.forEach(function(t){
-      S.players.filter(function(x){return x.ms[t.id];}).sort(function(a,b){var ca=a.p.cd==null?1e9:a.p.cd, cb=b.p.cd==null?1e9:b.p.cd; return ca-cb || a.p.n.localeCompare(b.p.n,'es');}).forEach(function(x){
-        var c=x.p.c[t.id], ti=tinfo(x.p,t.id);
-        rows.push([t.torneo, label(t), resTxt(t), (t.r&&t.r.p)?t.r.p+'º de '+t.r.n:'', x.p.n, x.p.a==null?'':x.p.a, x.p.cd==null?'':x.p.cd, ti.ag?'Sí':'', ti.played?'Sí':'No', ti.n, c[1], c[4], c[2]+c[5], ti.n-(c[2]+c[5]), ti.n?Math.round(100*(c[2]+c[5])/ti.n):'']);
+      var pl=S.players.filter(function(x){return x.ms[t.id];}).sort(function(a,b){var ca=a.p.cd==null?1e9:a.p.cd, cb=b.p.cd==null?1e9:b.p.cd; return ca-cb || a.p.n.localeCompare(b.p.n,'es');});
+      var rows=pl.map(function(x){
+        var c=x.p.c[t.id], ti=tinfo(x.p,t.id), g=c[2]+c[5];
+        return [x.p.n, x.p.a==null?'':x.p.a, x.p.cd==null?'':x.p.cd, ti.ag?'Sí':'', ti.played?'Sí':'No', ti.n, c[1], c[4], g, ti.n-g, ti.n?Math.round(100*g/ti.n):''];
       });
+      var nj=pl.filter(function(x){return tinfo(x.p,t.id).played;}).length;
+      np+=rows.length;
+      blocks.push({title:label(t)+' · '+t.torneo, sub:[resTxt(t), (t.r&&t.r.p)?t.r.p+'º de '+t.r.n+' en su zona':'', pl.length+' jugadores ('+nj+' jugaron)'].filter(Boolean).join(' · '), rows:rows});
     });
-    return {head:['Torneo','Equipo','Resultado','Posición','Jugador','Edad','Carnet dobles','Agregado','Jugó','Partidos','Individuales','Dobles','Ganados','Perdidos','% ganados'], rows:rows, suf:'por-equipo', info:S.teams.length+' equipos, '+rows.length+' participaciones'};
+    return {team:true, head:['Jugador','Edad','Carnet dobles','Agregado','Jugó','Partidos','Individuales','Dobles','Ganados','Perdidos','% ganados'], blocks:blocks, suf:'por-equipo', info:S.teams.length+' equipos, '+np+' participaciones'};
   }
   var L=listRows();
   return {head:['Jugador','Edad','Cantidad de equipos','Partidos','Individuales','Dobles','Ganados','Perdidos','% ganados','Equipos'], rows:L.map(function(r){return [r.n,r.a,r.e,r.pj,r.sn,r.dn,r.g,r.l,r.pct,r.eq];}), suf:'por-jugador', info:L.length+' jugadores'};
 }
 function fileTitle(){ return 'Equipos '+document.getElementById('anio').value+' por jugador - Club San Martín'; }
+
+function crc32(u8){ var t=crc32.t; if(!t){ t=crc32.t=[]; for(var n=0;n<256;n++){ var c=n; for(var k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } } var c=0xFFFFFFFF; for(var i=0;i<u8.length;i++) c=t[(c^u8[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function zipStore(files){
+  var enc=new TextEncoder(), parts=[], cen=[], off=0;
+  function u16(n){return [n&255,(n>>8)&255];} function u32(n){return [n&255,(n>>8)&255,(n>>16)&255,(n>>>24)&255];}
+  files.forEach(function(f){
+    var nm=enc.encode(f.name), d=enc.encode(f.data), crc=crc32(d);
+    var lh=[0x50,0x4b,3,4].concat(u16(20),u16(0x0800),u16(0),u16(0),u16(0x21),u32(crc),u32(d.length),u32(d.length),u16(nm.length),u16(0));
+    parts.push(new Uint8Array(lh),nm,d);
+    cen.push({nm:nm,crc:crc,len:d.length,off:off});
+    off+=lh.length+nm.length+d.length;
+  });
+  var cstart=off, csize=0;
+  cen.forEach(function(c){
+    var h=[0x50,0x4b,1,2].concat(u16(20),u16(20),u16(0x0800),u16(0),u16(0),u16(0x21),u32(c.crc),u32(c.len),u32(c.len),u16(c.nm.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(c.off));
+    parts.push(new Uint8Array(h),c.nm); csize+=h.length+c.nm.length;
+  });
+  parts.push(new Uint8Array([0x50,0x4b,5,6].concat(u16(0),u16(0),u16(cen.length),u16(cen.length),u32(csize),u32(cstart),u16(0))));
+  return new Blob(parts,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function xmlEsc(v){ return String(v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,''); }
+function xlsxBlob(D){
+  var rows=[], r=0;
+  function cell(ci,v,st){ var ref=String.fromCharCode(65+ci)+r; if(v===''||v==null) return st?'<c r="'+ref+'" s="'+st+'"/>':''; if(typeof v==='number') return '<c r="'+ref+'"'+(st?' s="'+st+'"':'')+'><v>'+v+'</v></c>'; return '<c r="'+ref+'" t="inlineStr"'+(st?' s="'+st+'"':'')+'><is><t xml:space="preserve">'+xmlEsc(v)+'</t></is></c>'; }
+  function row(vals,st){ r++; rows.push('<row r="'+r+'">'+vals.map(function(v,i){return cell(i,v,st);}).join('')+'</row>'); }
+  var n=D.head.length;
+  D.blocks.forEach(function(b){
+    var pad=function(x){var a=[x]; while(a.length<n) a.push(''); return a;};
+    row(pad(b.title),1); row(pad(b.sub),3); row(D.head,2);
+    b.rows.forEach(function(x){ row(x,0); });
+    row(pad(''),0);
+  });
+  var widths=[34,7,13,10,7,10,13,9,10,10,11];
+  var sheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"/></sheetViews><cols>'+widths.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>';}).join('')+'</cols><sheetData>'+rows.join('')+'</sheetData></worksheet>';
+  var X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  return zipStore([
+    {name:'[Content_Types].xml',data:X+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'},
+    {name:'_rels/.rels',data:X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+    {name:'xl/worksheets/sheet1.xml',data:sheet},
+    {name:'xl/workbook.xml',data:X+'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Equipos" sheetId="1" r:id="rId1"/></sheets></workbook>'},
+    {name:'xl/_rels/workbook.xml.rels',data:X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+    {name:'xl/styles.xml',data:X+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="12"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F3A5F"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8EDF3"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'}
+  ]);
+}
 function csvCell(v){ v=String(v); return /[;"\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
 function downloadXls(){
   var D=exportData(), t=document.getElementById('toast');
-  var lines=[D.head.join(';')]; D.rows.forEach(function(r){ lines.push(r.map(csvCell).join(';')); });
-  var txt='\ufeff'+lines.join('\r\n'), name='equipos-'+document.getElementById('anio').value+'-'+D.suf+'.csv';
   function msg(m){ if(t) t.textContent=m; }
+  var name, data, mime;
+  if(D.team){ name='equipos-'+document.getElementById('anio').value+'-por-equipo.xlsx'; data=xlsxBlob(D); }
+  else {
+    var lines=[D.head.join(';')]; D.rows.forEach(function(r){ lines.push(r.map(csvCell).join(';')); });
+    name='equipos-'+document.getElementById('anio').value+'-'+D.suf+'.csv'; data='\ufeff'+lines.join('\r\n');
+  }
+  var lbl = D.team ? 'Excel' : 'Excel (CSV)';
   function viaLink(){
-    var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv;charset=utf-8'})); a.download=name;
+    var a=document.createElement('a'); a.href=URL.createObjectURL(D.team?data:new Blob([data],{type:'text/csv;charset=utf-8'})); a.download=name;
     document.body.appendChild(a); a.click(); setTimeout(function(){URL.revokeObjectURL(a.href); a.remove();},1000);
-    msg('Excel (CSV) descargado: '+D.info);
+    msg(lbl+' descargado: '+D.info);
   }
   if(window.claude && window.claude.use){
     window.claude.use('downloads').then(function(d){
       if(!d){ viaLink(); return; }
-      d.save({filename:name,data:txt}).then(function(){ msg('Excel (CSV) guardado: '+D.info); }, function(e){ if(!e || e.code!=='declined') msg('No se pudo guardar el archivo'); });
+      d.save({filename:name,data:data}).then(function(){ msg(lbl+' guardado: '+D.info); }, function(e){ if(!e || e.code!=='declined') msg('No se pudo guardar el archivo'); });
     }, viaLink);
   } else viaLink();
 }
@@ -561,9 +617,11 @@ function printPdf(){
   var D=exportData(), S=window.__S;
   var pa=document.getElementById('printarea');
   if(!pa){ pa=document.createElement('div'); pa.id='printarea'; document.body.appendChild(pa); }
-  pa.innerHTML='<h2>'+esc(fileTitle())+'</h2><p>Datos de deportivoaat.com.ar al '+dataDate()+' · '+D.info+' · '+S.games+' partidos jugados</p>'+
-    '<table><thead><tr>'+D.head.map(function(h){return '<th>'+esc(h)+'</th>';}).join('')+'</tr></thead><tbody>'+
-    D.rows.map(function(r){return '<tr>'+r.map(function(v){return '<td>'+esc(v)+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table>';
+  var th=function(h){return '<tr>'+h.map(function(x){return '<th>'+esc(x)+'</th>';}).join('')+'</tr>';};
+  var td=function(r){return '<tr>'+r.map(function(v){return '<td>'+esc(v)+'</td>';}).join('')+'</tr>';};
+  var body = D.team ? D.blocks.map(function(b){return '<section class="tb"><h3>'+esc(b.title)+'</h3><p class="ts">'+esc(b.sub)+'</p><table><thead>'+th(D.head)+'</thead><tbody>'+b.rows.map(td).join('')+'</tbody></table></section>';}).join('')
+    : '<table><thead>'+th(D.head)+'</thead><tbody>'+D.rows.map(td).join('')+'</tbody></table>';
+  pa.innerHTML='<h2>'+esc(fileTitle())+'</h2><p>Datos de deportivoaat.com.ar al '+dataDate()+' · '+D.info+'</p>'+body;
   document.body.classList.add('printing');
   var done=function(){document.body.classList.remove('printing');};
   window.onafterprint=done;
