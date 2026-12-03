@@ -166,6 +166,19 @@ textarea.copybox{width:100%;height:120px;font:12px/1.4 ui-monospace,Menlo,Consol
   .flabel{padding-top:0}
   .mx .corner,.mx .pl{min-width:170px}
 }
+
+#printarea{display:none}
+@media print{
+  body.printing > *:not(#printarea){display:none!important}
+  body.printing #printarea{display:block!important;color:#000;background:#fff;padding:0}
+  #printarea h2{font-size:16px;margin:0 0 4px}
+  #printarea p{font-size:11px;margin:0 0 8px}
+  #printarea table{width:100%;border-collapse:collapse;font-size:9px}
+  #printarea th,#printarea td{border:1px solid #999;padding:2px 4px;text-align:left;vertical-align:top}
+  #printarea thead{display:table-header-group}
+  #printarea tr{page-break-inside:avoid}
+  @page{size:A4 landscape;margin:10mm}
+}
 @media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important;transition:none!important}}
 </style>
 </head>
@@ -386,7 +399,7 @@ function renderMatrix(S){
 function renderList(S){
   var h = '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)">'+
     '<label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="allteams"'+(ui.all?' checked':'')+'> Mostrar todos los equipos de cada jugador, no solo los que cumplen los filtros</label>'+
-    '<span class="sp"></span><button type="button" class="btn primary" id="copy">Copiar listado</button><span class="toast" id="toast"></span></div>'+
+    '<span class="sp"></span><button type="button" class="btn" id="dlxls" title="Descarga el listado filtrado para abrir en Excel">Descargar Excel</button><button type="button" class="btn" id="dlpdf" title="Abre el listado filtrado para guardarlo como PDF">Descargar PDF</button><button type="button" class="btn primary" id="copy">Copiar listado</button><span class="toast" id="toast"></span></div>'+
     '<div id="copyarea" style="padding:0 14px"></div>'+
     '<div class="scroll"><table class="ls"><thead><tr>'+
     [['name','Jugador','Jugador'],['age','Edad','Edad según la AAT'],['eq','Eq.','Cantidad de equipos'],['pj','Partidos','Partidos jugados en el año elegido (individuales y dobles)'],['ind','Ind. / dob.','Individuales / dobles (ordena por individuales)'],['g','Gan.','Partidos ganados'],['l','Perd.','Partidos perdidos'],['pct','% gan.','Porcentaje de partidos ganados']].map(function(c){
@@ -501,6 +514,43 @@ function refreshData(){
   var txt = 'Actualizá la página "Equipos 2026 por jugador" ('+URL_PAGINA+'). Volvé a bajar de deportivoaat.com.ar las listas de buena fe de los equipos de San Martín (con los agregados) y los partidos de cada jugador por equipo, y republicá la página. Los datos actuales son del '+FECHA+'.';
   copyText(txt, document.getElementById('asof'), document.getElementById('refreshbox'), 'Pedido copiado. Pegalo en el chat con Claude y la página se actualiza ahí. Datos actuales al '+FECHA+'.');
 }
+
+function listRows(){
+  return window.__S.players.map(function(x){
+    var ids=x.ids, st=x.st;
+    return {n:x.p.n, a:x.p.a==null?'':x.p.a, e:ids.length, pj:st.n, sn:st.sn, dn:st.dn, g:st.g, l:st.l, pct:st.pct===null?'':st.pct,
+      eq:ids.map(function(id){return label(tById[id])+' ('+tById[id].torneo+')'+marksTxt(x.p,id);}).join('; ')};
+  });
+}
+function dataDate(){ return document.getElementById('anio').value==='2025' ? '27/11/2026' : FECHA; }
+function fileTitle(){ return 'Equipos '+document.getElementById('anio').value+' por jugador - Club San Martín'; }
+function downloadXls(){
+  var rows=listRows(), S=window.__S;
+  var h='<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table border="1">'+
+    '<tr><th colspan="10">'+esc(fileTitle())+' · datos de deportivoaat.com.ar al '+dataDate()+' · '+S.players.length+' jugadores</th></tr>'+
+    '<tr><th>Jugador</th><th>Edad</th><th>Cantidad de equipos</th><th>Partidos</th><th>Individuales</th><th>Dobles</th><th>Ganados</th><th>Perdidos</th><th>% ganados</th><th>Equipos</th></tr>'+
+    rows.map(function(r){return '<tr><td>'+esc(r.n)+'</td><td>'+r.a+'</td><td>'+r.e+'</td><td>'+r.pj+'</td><td>'+r.sn+'</td><td>'+r.dn+'</td><td>'+r.g+'</td><td>'+r.l+'</td><td>'+r.pct+'</td><td>'+esc(r.eq)+'</td></tr>';}).join('')+
+    '</table><script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}</script>
+</body></html>';
+  var blob=new Blob(['\ufeff'+h],{type:'application/vnd.ms-excel;charset=utf-8'});
+  var a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='equipos-'+(document.getElementById('anio').value)+'-por-jugador.xls';
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href); a.remove();},1000);
+  var t=document.getElementById('toast'); if(t) t.textContent='Excel descargado: '+rows.length+' jugadores';
+}
+function printPdf(){
+  var rows=listRows(), S=window.__S;
+  var pa=document.getElementById('printarea');
+  if(!pa){ pa=document.createElement('div'); pa.id='printarea'; document.body.appendChild(pa); }
+  pa.innerHTML='<h2>'+esc(fileTitle())+'</h2><p>Datos de deportivoaat.com.ar al '+dataDate()+' · '+S.players.length+' jugadores, '+S.teams.length+' equipos, '+S.games+' partidos jugados</p>'+
+    '<table><thead><tr><th>Jugador</th><th>Edad</th><th>Eq.</th><th>Partidos</th><th>Ind.</th><th>Dob.</th><th>G</th><th>P</th><th>%</th><th>Equipos</th></tr></thead><tbody>'+
+    rows.map(function(r){return '<tr><td>'+esc(r.n)+'</td><td>'+r.a+'</td><td>'+r.e+'</td><td>'+r.pj+'</td><td>'+r.sn+'</td><td>'+r.dn+'</td><td>'+r.g+'</td><td>'+r.l+'</td><td>'+r.pct+'</td><td>'+esc(r.eq)+'</td></tr>';}).join('')+'</tbody></table>';
+  document.body.classList.add('printing');
+  var done=function(){document.body.classList.remove('printing');};
+  window.onafterprint=done;
+  try{ window.print(); }catch(e){ done(); var t=document.getElementById('toast'); if(t) t.textContent='Este navegador no permite imprimir desde acá: usá Descargar Excel'; }
+}
 function copyList(){
   var S = window.__S;
   var lines = ['Jugador\tEdad\tCantidad de equipos\tPartidos\tIndividuales\tDobles\tGanados\tPerdidos\tEquipos'];
@@ -533,6 +583,8 @@ document.addEventListener('click', function(e){
   if(el.id==='close'){ ui.detail=null; renderDetail(); return; }
   if(el.id==='reset' || el.id==='reset2'){ resetAll(); return; }
   if(el.id==='copy'){ copyList(); return; }
+  if(el.id==='dlxls'){ downloadXls(); return; }
+  if(el.id==='dlpdf'){ printPdf(); return; }
   if(el.id==='refresh'){ refreshData(); return; }
   if(el.dataset.sort){ var c=el.dataset.sort; if(ui.col===c) ui.dir=-ui.dir; else { ui.col=c; ui.dir = c==='name' ? 1 : -1; } render(); return; }
   if(el.id==='allteams'){ ui.all = el.checked; render(); return; }
@@ -567,6 +619,5 @@ fromHash();
 render();
 })();
 </script>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}</script>
 </body>
 </html>
