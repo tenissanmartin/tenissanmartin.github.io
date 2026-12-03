@@ -176,7 +176,8 @@ textarea.copybox{width:100%;height:120px;font:12px/1.4 ui-monospace,Menlo,Consol
   #printarea table{width:100%;border-collapse:collapse;font-size:9px}
   #printarea th,#printarea td{border:1px solid #999;padding:2px 4px;text-align:left;vertical-align:top}
   #printarea thead{display:table-header-group}
-  #printarea .tb{break-inside:avoid;page-break-inside:avoid;margin:0 0 12px}
+  #printarea .tb{break-after:page;page-break-after:always;margin:0}
+  #printarea .tb:last-child{break-after:auto;page-break-after:auto}
   #printarea h3{font-size:12px;margin:0;background:#1f3a5f;color:#fff;padding:3px 5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #printarea .ts{font-size:10px;margin:2px 0 3px;color:#333}
   #printarea tr{page-break-inside:avoid}
@@ -426,7 +427,7 @@ function resBadge(t){
 }
 function renderTeams(S){
   var by = {}; S.teams.forEach(function(t){ (by[t.ti]=by[t.ti]||[]).push(t); });
-  var h='<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)"><span class="small">Exporta los equipos y jugadores que cumplen los filtros</span><span class="sp"></span><button type="button" class="btn" id="dlxls">Descargar Excel</button><button type="button" class="btn" id="dlpdf">Descargar PDF</button><span class="toast" id="toast"></span></div>';
+  var h='<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)"><span class="small">Exporta los equipos y jugadores que cumplen los filtros: Excel con una hoja por equipo, PDF con una página por equipo</span><span class="sp"></span><button type="button" class="btn" id="dlxls">Descargar Excel</button><button type="button" class="btn" id="dlpdf">Descargar PDF</button><span class="toast" id="toast"></span></div>';
   Object.keys(by).forEach(function(ti){
     h += '<section class="tg t'+ti+'"><h3><i></i>'+esc(TORNEOS[ti])+'</h3><div class="teams">';
     by[ti].forEach(function(t){
@@ -534,13 +535,13 @@ function exportData(){
       var pl=S.players.filter(function(x){return x.ms[t.id];}).sort(function(a,b){var ca=a.p.cd==null?1e9:a.p.cd, cb=b.p.cd==null?1e9:b.p.cd; return ca-cb || a.p.n.localeCompare(b.p.n,'es');});
       var rows=pl.map(function(x){
         var c=x.p.c[t.id], ti=tinfo(x.p,t.id), g=c[2]+c[5];
-        return [x.p.n, x.p.a==null?'':x.p.a, x.p.cd==null?'':x.p.cd, ti.ag?'Sí':'', ti.played?'Sí':'No', ti.n, c[1], c[4], g, ti.n-g, ti.n?Math.round(100*g/ti.n):''];
+        return [x.p.n, x.p.a==null?'':x.p.a, x.p.cd==null?'':x.p.cd, ti.ag?'Sí':'', ti.played?'Sí':'No', ti.n];
       });
       var nj=pl.filter(function(x){return tinfo(x.p,t.id).played;}).length;
       np+=rows.length;
-      blocks.push({title:label(t)+' · '+t.torneo, sub:[resTxt(t), (t.r&&t.r.p)?t.r.p+'º de '+t.r.n+' en su zona':'', pl.length+' jugadores ('+nj+' jugaron)'].filter(Boolean).join(' · '), rows:rows});
+      blocks.push({torneo:t.torneo, lbl:label(t), title:label(t)+' · '+t.torneo, sub:[resTxt(t), (t.r&&t.r.p)?t.r.p+'º de '+t.r.n+' en su zona':'', pl.length+' jugadores ('+nj+' jugaron)'].filter(Boolean).join(' · '), rows:rows});
     });
-    return {team:true, head:['Jugador','Edad','Carnet dobles','Agregado','Jugó','Partidos','Individuales','Dobles','Ganados','Perdidos','% ganados'], blocks:blocks, suf:'por-equipo', info:S.teams.length+' equipos, '+np+' participaciones'};
+    return {team:true, head:['Jugador','Edad','Carnet dobles','Agregado','Jugó','Partidos'], blocks:blocks, suf:'por-equipo', info:S.teams.length+' equipos, '+np+' participaciones'};
   }
   var L=listRows();
   return {head:['Jugador','Edad','Cantidad de equipos','Partidos','Individuales','Dobles','Ganados','Perdidos','% ganados','Equipos'], rows:L.map(function(r){return [r.n,r.a,r.e,r.pj,r.sn,r.dn,r.g,r.l,r.pct,r.eq];}), suf:'por-jugador', info:L.length+' jugadores'};
@@ -568,27 +569,33 @@ function zipStore(files){
 }
 function xmlEsc(v){ return String(v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,''); }
 function xlsxBlob(D){
-  var rows=[], r=0;
-  function cell(ci,v,st){ var ref=String.fromCharCode(65+ci)+r; if(v===''||v==null) return st?'<c r="'+ref+'" s="'+st+'"/>':''; if(typeof v==='number') return '<c r="'+ref+'"'+(st?' s="'+st+'"':'')+'><v>'+v+'</v></c>'; return '<c r="'+ref+'" t="inlineStr"'+(st?' s="'+st+'"':'')+'><is><t xml:space="preserve">'+xmlEsc(v)+'</t></is></c>'; }
-  function row(vals,st){ r++; rows.push('<row r="'+r+'">'+vals.map(function(v,i){return cell(i,v,st);}).join('')+'</row>'); }
-  var n=D.head.length;
-  D.blocks.forEach(function(b){
+  var n=D.head.length, used={};
+  function abbr(t){ return /agosto/i.test(t)?'Ago':/1er cuat/i.test(t)?'1C':/Mixto/i.test(t)?'Mix':/1ª etapa/i.test(t)?'M1':/2ª etapa/i.test(t)?'M2':/1er sem/i.test(t)?'1S':/2do sem/i.test(t)?'2S':/Liga/i.test(t)?'Liga':''; }
+  function sheetName(b){
+    var base=((abbr(b.torneo)?abbr(b.torneo)+' ':'')+b.lbl.replace(/ · /g,' ')).replace(/[:\\\/?*\[\]]/g,'').slice(0,31), nm=base, k=2;
+    while(used[nm.toLowerCase()]){ var suf=' ('+k+')'; nm=base.slice(0,31-suf.length)+suf; k++; }
+    used[nm.toLowerCase()]=1; return nm;
+  }
+  function sheetXml(b){
+    var rows=[], r=0;
+    function cell(ci,v,st){ var ref=String.fromCharCode(65+ci)+r; if(v===''||v==null) return st?'<c r="'+ref+'" s="'+st+'"/>':''; if(typeof v==='number') return '<c r="'+ref+'"'+(st?' s="'+st+'"':'')+'><v>'+v+'</v></c>'; return '<c r="'+ref+'" t="inlineStr"'+(st?' s="'+st+'"':'')+'><is><t xml:space="preserve">'+xmlEsc(v)+'</t></is></c>'; }
+    function row(vals,st){ r++; rows.push('<row r="'+r+'">'+vals.map(function(v,i){return cell(i,v,st);}).join('')+'</row>'); }
     var pad=function(x){var a=[x]; while(a.length<n) a.push(''); return a;};
     row(pad(b.title),1); row(pad(b.sub),3); row(D.head,2);
     b.rows.forEach(function(x){ row(x,0); });
-    row(pad(''),0);
-  });
-  var widths=[34,7,13,10,7,10,13,9,10,10,11];
-  var sheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"/></sheetViews><cols>'+widths.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>';}).join('')+'</cols><sheetData>'+rows.join('')+'</sheetData></worksheet>';
-  var X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-  return zipStore([
-    {name:'[Content_Types].xml',data:X+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'},
+    var widths=[34,7,13,10,7,10];
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"/></sheetViews><cols>'+widths.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>';}).join('')+'</cols><sheetData>'+rows.join('')+'</sheetData></worksheet>';
+  }
+  var X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', names=D.blocks.map(sheetName);
+  var files=[
+    {name:'[Content_Types].xml',data:X+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+D.blocks.map(function(_,i){return '<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';}).join('')+'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'},
     {name:'_rels/.rels',data:X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
-    {name:'xl/worksheets/sheet1.xml',data:sheet},
-    {name:'xl/workbook.xml',data:X+'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Equipos" sheetId="1" r:id="rId1"/></sheets></workbook>'},
-    {name:'xl/_rels/workbook.xml.rels',data:X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+    {name:'xl/workbook.xml',data:X+'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+names.map(function(nm,i){return '<sheet name="'+xmlEsc(nm)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>';}).join('')+'</sheets></workbook>'},
+    {name:'xl/_rels/workbook.xml.rels',data:X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+D.blocks.map(function(_,i){return '<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>';}).join('')+'<Relationship Id="rId'+(D.blocks.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
     {name:'xl/styles.xml',data:X+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="12"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F3A5F"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8EDF3"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'}
-  ]);
+  ];
+  D.blocks.forEach(function(b,i){ files.push({name:'xl/worksheets/sheet'+(i+1)+'.xml',data:sheetXml(b)}); });
+  return zipStore(files);
 }
 function csvCell(v){ v=String(v); return /[;"\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
 function downloadXls(){
