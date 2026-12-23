@@ -160,6 +160,12 @@ table{border-collapse:separate;border-spacing:0}
 .detail .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 16px;font-size:14px}
 .foot{color:var(--muted);font-size:13px;max-width:90ch}
 .toast{font-size:13px;color:var(--muted)}
+.hid{display:none!important}
+.pl27 th.nm{white-space:normal;min-width:230px}
+.pl27 td{min-width:70px}
+.cand{font-size:12.5px;color:var(--muted)}
+.pn{display:inline-block;margin:0 10px 2px 0;white-space:nowrap}
+.nv{font-weight:600;white-space:nowrap}
 textarea.copybox{width:100%;height:120px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
 @media (max-width:640px){
   header h1{font-size:28px}
@@ -236,6 +242,8 @@ textarea.copybox{width:100%;height:120px;font:12px/1.4 ui-monospace,Menlo,Consol
 
   <p class="foot">Fuente: lista de buena fe de cada equipo y perfil de cada jugador en deportivoaat.com.ar, tomados el 11/12/2026 (año 2026) y el 27/11/2026 (año 2025). La edad y el carnet son los actuales de cada jugador, también en 2025. Incluye jugadores menores y a quienes figuran como agregados (la AAT los muestra en rojo); un agregado puede ser de otro club. Un equipo sin jugadores cargados no aparece. "Jugó" significa al menos un partido de ese equipo que no sea WO; "No jugó" incluye a quien solo figura con WO. Los partidos de cada jugador son la suma de los de los equipos que se muestran con los filtros aplicados (individuales y dobles, WO incluidos); sin filtros es el total del año. El resultado de la temporada (ascendió, descendió, se mantuvo) sale de comparar la posición final de cada equipo en su zona con el régimen de ascensos y descensos de la AAT (1er cuatrimestre, Libres, Mixtos y 3er cuatrimestre), con la posición al 11/12/2026: puede cambiar con los partidos pendientes, repechajes y campeonatos, y es una cuenta nuestra, no un anuncio oficial. Menores no tiene régimen publicado. La edad es la que muestra la AAT en el perfil de cada jugador (consultada el 11/12/2026). El número a la izquierda de cada jugador en la pestaña Equipos es su carnet de dobles (segundo número de la clasificación del perfil); la lista de cada equipo va ordenada por ese número, de menor a mayor, y "–" es un jugador sin carnet cargado.</p>
 
+  <p class="foot" id="foot27" hidden>Armado 2027: los equipos de cada jugador para 2027 están a confirmar; la lista parte de los equipos 2026 como base. La edad 2027 es la edad actual de la AAT más un año. Regla: cada equipo +N necesita al menos un jugador de la categoría, es decir con edad 2027 entre N y N+9 (en +30, de 30 a 39). Se cuenta sobre el plantel 2026 de cada equipo, agregados incluidos, suponiendo que todos siguen. Los candidatos son jugadores del club de la misma rama (cualquiera en Mixto) cuya edad 2027 entra en la banda y que no están en ese plantel; la rama de cada jugador sale de los equipos de Damas, Caballeros, Niñas o Varones en que figura, y quien solo jugó Mixto aparece únicamente como candidato de equipos Mixto. El nivel 2027 es el proyectado con la posición al 11/12/2026 (ascenso o descenso), y "a definir" cuando todavía no se sabe. Libres y Menores no tienen regla de categoría y no se listan.</p>
+
   <aside class="detail" id="detail" hidden aria-label="Detalle"></aside>
 </div>
 
@@ -265,8 +273,10 @@ T.sort(function(a,b){
 var rank = {}; TALL.forEach(function(t,i){ rank[t.id]=i; });
 var tById = {}; TALL.forEach(function(t){ tById[t.id]=t; });
 var ANIOS = []; TALL.forEach(function(t){ if(ANIOS.indexOf(t.y)<0) ANIOS.push(t.y); }); ANIOS.sort(function(a,b){return b-a;});
-function setAnio(y){ F.anio=y; T = TALL.filter(function(t){return t.y===y;}); }
-function yearIds(p){ return p.e.filter(function(id){return tById[id].y===F.anio;}); }
+var PLAN = 2027;
+function baseY(y){ return y===PLAN ? 2026 : y; }
+function setAnio(y){ F.anio=y; T = TALL.filter(function(t){return t.y===baseY(y);}); }
+function yearIds(p){ return p.e.filter(function(id){return tById[id].y===baseY(F.anio);}); }
 function stOf(p,ids){
   var st={sn:0,sg:0,swo:0,dn:0,dg:0,dwo:0};
   ids.forEach(function(id){ var c=p.c[id]; st.sn+=c[1]; st.sg+=c[2]; st.swo+=c[3]; st.dn+=c[4]; st.dg+=c[5]; st.dwo+=c[6]; });
@@ -458,9 +468,9 @@ function renderDetail(){
     var p = P[ui.detail.id];
     var ok = {}; T.filter(teamOk).forEach(function(t){ok[t.id]=1;});
     var st = stOf(p, yearIds(p));
-    h = '<button type="button" class="btn x" id="close" aria-label="Cerrar detalle">Cerrar</button><h2>'+esc(p.n)+'</h2><div class="sub">'+yearIds(p).length+' equipos en '+F.anio+'. Los de línea punteada no cumplen los filtros actuales.</div>'+
+    h = '<button type="button" class="btn x" id="close" aria-label="Cerrar detalle">Cerrar</button><h2>'+esc(p.n)+'</h2><div class="sub">'+yearIds(p).length+' equipos en '+baseY(F.anio)+'. Los de línea punteada no cumplen los filtros actuales.</div>'+
       '<div class="stats">'+
-      (p.a==null?'':'<div class="stat"><b>'+p.a+'</b><span>a (AAT)</span></div>')+
+      (p.a==null?'':'<div class="stat"><b>'+p.a+'</b><span>a (AAT)</span></div>'+(F.anio===PLAN?'<div class="stat"><b>'+(p.a+1)+'</b><span>a en 2027</span></div>':''))+
       '<div class="stat"><b>'+st.n+'</b><span>partidos</span></div>'+
       '<div class="stat"><b>'+st.sn+'</b><span>individuales</span></div>'+
       '<div class="stat"><b>'+st.dn+'</b><span>dobles</span></div>'+
@@ -470,7 +480,7 @@ function renderDetail(){
       (st.wo ? '<div class="stat"><b>'+st.wo+'</b><span>por WO</span></div>' : '')+
       '</div>';
     TORNEOS.forEach(function(n,ti){
-      var ids = p.e.filter(function(id){return tById[id].ti===ti && tById[id].y===F.anio;});
+      var ids = p.e.filter(function(id){return tById[id].ti===ti && tById[id].y===baseY(F.anio);});
       if(!ids.length) return;
       h += '<div class="sub" style="margin:8px 0 4px"><b>'+esc(n)+'</b></div><div>'+ids.map(function(id){return chipTeam(id, !ok[id], p);}).join('')+'</div>';
     });
@@ -484,6 +494,7 @@ function renderDetail(){
 }
 
 function render(){
+  if(F.anio===PLAN){ renderPlan(); return; }
   var S = compute();
   document.getElementById('kpis').innerHTML =
     '<div class="kpi"><b>'+S.players.length+'</b><span>jugadores</span></div>'+
@@ -504,6 +515,80 @@ function render(){
   });
   renderDetail();
   window.__S = S;
+}
+
+var BANDA = 10;
+function age27(p){ return p.a==null ? null : p.a+1; }
+function catMin(t){ var m=/^\+(\d+)$/.exec(t.edad); return m ? +m[1] : null; }
+function inBand(p,n){ var a=age27(p); return a!=null && a>=n && a<=n+BANDA-1; }
+function genOf(p){
+  if(p._g!==undefined) return p._g;
+  var d=false, c=false;
+  p.e.forEach(function(id){ var r=tById[id].rama; if(r==='Damas'||r==='Niñas') d=true; else if(r==='Caballeros'||r==='Varones') c=true; });
+  p._g = (d&&!c) ? 'D' : (c&&!d) ? 'C' : null;
+  return p._g;
+}
+function nivel27(t){
+  var r=t.r||{};
+  if((r.k==='A'||r.k==='D') && r.to) return {n:r.to, ch:r.k};
+  return {n:t.nivel, ch:r.k==='P'?'P':''};
+}
+function setPlanMode(on){
+  ['min','minp','part','edj','capf'].forEach(function(id){ var f=document.getElementById(id).closest('.field'); if(f) f.classList.toggle('hid',on); });
+  ['reset','refresh','groups'].forEach(function(id){ document.getElementById(id).classList.toggle('hid',on); });
+  document.querySelector('.bar').classList.toggle('hid',on);
+  document.getElementById('foot27').hidden = !on;
+}
+function planRows(){
+  return TALL.filter(function(t){return t.y===2026 && catMin(t)!==null;}).map(function(t){
+    var n=catMin(t), rid={}, roster=[];
+    P.forEach(function(p){ if(p.e.indexOf(t.id)>=0){ roster.push(p); rid[p.i]=1; } });
+    var inb = roster.filter(function(p){return inBand(p,n);});
+    var cand = P.filter(function(p){
+      if(rid[p.i] || !inBand(p,n)) return false;
+      if(t.rama==='Mixto') return true;
+      return genOf(p)===(t.rama==='Damas'?'D':'C');
+    }).sort(function(a,b){return a.n.localeCompare(b.n,'es');});
+    return {t:t, n:n, nv:nivel27(t), roster:roster, inb:inb, cand:cand, ok:inb.length>0};
+  });
+}
+function renderPlan(){
+  var rows = planRows(), nq = norm(F.q.trim());
+  var okN = rows.filter(function(r){return r.ok;}).length, gapN = rows.length-okN;
+  var act = P.filter(function(p){return yearIds(p).length;}).length;
+  var otros = TALL.filter(function(t){return t.y===2026 && catMin(t)===null;}).length;
+  document.getElementById('kpis').innerHTML =
+    '<div class="kpi"><b>'+rows.length+'</b><span>equipos con edad mínima (base 2026)</span></div>'+
+    '<div class="kpi"><b>'+okN+'</b><span>con jugador de la categoría</span></div>'+
+    '<div class="kpi"><b>'+gapN+'</b><span>sin jugador de la categoría</span></div>'+
+    '<div class="kpi"><b>'+act+'</b><span>jugadores</span></div>';
+  var shown = ui.gap ? rows.filter(function(r){return !r.ok;}) : rows;
+  var pn = function(p){ return '<span class="pn"><button type="button" class="link" data-player="'+p.i+'">'+esc(p.n)+'</button> <span class="mk pj">'+age27(p)+' a</span></span>'; };
+  var LIM = 14;
+  var h = '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)"><span class="cand">Equipos 2027 a confirmar. Cada equipo +N necesita al menos un jugador con edad 2027 entre N y N+'+(BANDA-1)+'.</span><span class="sp"></span>'+
+    '<button type="button" class="btn'+(ui.gap?'':' primary')+'" id="all27">Todos los equipos</button><button type="button" class="btn'+(ui.gap?' primary':'')+'" id="gap27">Solo los que faltan ('+gapN+')</button></div>';
+  h += '<div class="scroll"><table class="ls pl27"><thead><tr><th>Equipo (base 2026)</th><th title="Nivel proyectado con la posición al '+FECHA+'">Nivel 2027</th><th title="Jugadores en la lista de buena fe 2026">Plantel 2026</th><th>De la categoría en 2027</th><th>Estado</th><th>Candidatos del club para sumar</th></tr></thead><tbody>';
+  shown.forEach(function(r){
+    var t=r.t;
+    var candH = r.ok ? '<span class="cand">–</span>' : (r.cand.length ? r.cand.slice(0,LIM).map(pn).join('')+(r.cand.length>LIM ? '<span class="cand">+'+(r.cand.length-LIM)+' más</span>' : '') : '<span class="cand">Ninguno en el club</span>');
+    var nvH = r.nv.ch==='A' ? '↑ '+esc(r.nv.n) : r.nv.ch==='D' ? '↓ '+esc(r.nv.n) : esc(r.nv.n)+(r.nv.ch==='P' ? ' <span class="cand">(a definir)</span>' : '');
+    h += '<tr><th class="nm" scope="row"><button type="button" class="link" data-team="'+t.id+'">'+esc(label(t))+'</button><div class="cand">'+esc(t.torneo)+' · edades '+r.n+' a '+(r.n+BANDA-1)+'</div></th>'+
+      '<td class="nv">'+nvH+'</td><td class="num">'+r.roster.length+'</td><td>'+(r.inb.length ? r.inb.map(pn).join('') : '<span class="cand">Ninguno</span>')+'</td>'+
+      '<td>'+(r.ok ? '<span class="rs a">Cubierto</span>' : '<span class="rs d">Falta jugador</span>')+'</td><td>'+candH+'</td></tr>';
+  });
+  h += '</tbody></table></div><p class="cand" style="padding:10px 14px;margin:0">Libres y Menores ('+otros+' equipos 2026) no tienen regla de categoría y no se listan.</p>';
+  var Ns=[]; TALL.forEach(function(t){ var n=catMin(t); if(n!==null && Ns.indexOf(n)<0) Ns.push(n); }); Ns.sort(function(a,b){return a-b;});
+  var pl = P.filter(function(p){return yearIds(p).length && (!nq || p.k.indexOf(nq)>=0);}).sort(function(a,b){return a.n.localeCompare(b.n,'es');});
+  h += '<h3 style="font-family:var(--display);font-size:19px;margin:14px 14px 6px">Jugadores 2027 ('+pl.length+')</h3><div class="scroll"><table class="ls"><thead><tr><th>Jugador</th><th>Edad 2026</th><th>Edad 2027</th><th title="Categorías +N en las que su edad 2027 entra en la banda">Es de la categoría</th><th>Equipo 2027</th><th>Equipos 2026</th></tr></thead><tbody>';
+  pl.forEach(function(p){
+    var cats = Ns.filter(function(n){return inBand(p,n);}).map(function(n){return '+'+n;}).join(', ');
+    h += '<tr><th class="nm" scope="row"><button type="button" class="link" data-player="'+p.i+'">'+esc(p.n)+'</button></th><td class="num">'+ageTxt(p)+'</td><td class="num">'+(age27(p)==null?'–':age27(p))+'</td><td>'+(cats||'–')+'</td><td><span class="mk nj">A confirmar</span></td><td>'+yearIds(p).map(function(id){return chipTeam(id,false,null);}).join('')+'</td></tr>';
+  });
+  h += '</tbody></table></div>';
+  document.getElementById('view').innerHTML = h;
+  document.getElementById('legend').style.display = 'none';
+  renderDetail();
+  window.__S = {plan:rows};
 }
 
 function resetAll(){
@@ -672,6 +757,7 @@ document.addEventListener('click', function(e){
   if(el.dataset.team!==undefined){ ui.detail={type:'team',id:+el.dataset.team}; renderDetail(); return; }
   if(el.id==='close'){ ui.detail=null; renderDetail(); return; }
   if(el.id==='reset' || el.id==='reset2'){ resetAll(); return; }
+  if(el.id==='gap27' || el.id==='all27'){ ui.gap = (el.id==='gap27'); render(); return; }
   if(el.id==='copy'){ copyList(); return; }
   if(el.id==='dlxls'){ downloadXls(); return; }
   if(el.id==='dlpdf'){ printPdf(); return; }
@@ -695,11 +781,11 @@ window.addEventListener('hashchange', fromHash);
 
 (function(){
   var sel=document.getElementById('anio');
-  sel.innerHTML = ANIOS.map(function(y){return '<option value="'+y+'">'+y+'</option>';}).join('');
+  sel.innerHTML = [PLAN].concat(ANIOS).map(function(y){return '<option value="'+y+'">'+(y===PLAN ? y+' (a confirmar)' : y)+'</option>';}).join('');
   function aplicar(y){
     setAnio(y); GROUPS.forEach(function(g){F[g[0]]={};}); ui.detail=null;
-    document.getElementById('titulo').textContent='Equipos '+y+' por jugador';
-    buildGroups(); render();
+    document.getElementById('titulo').textContent = y===PLAN ? 'Equipos '+y+' · armado a confirmar' : 'Equipos '+y+' por jugador';
+    setPlanMode(y===PLAN); buildGroups(); render();
   }
   sel.addEventListener('change', function(e){ aplicar(+e.target.value); });
   setAnio(ANIOS[0]); sel.value=String(ANIOS[0]);
