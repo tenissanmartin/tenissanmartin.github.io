@@ -567,13 +567,15 @@ function renderPlan(){
   var LIM = 14;
   var h = '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)"><span class="cand">Equipos 2027 a confirmar. Cada equipo +N necesita al menos un jugador con edad 2027 entre N y N+'+(BANDA-1)+'.</span><span class="sp"></span>'+
     '<button type="button" class="btn'+(ui.gap?'':' primary')+'" id="all27">Todos los equipos</button><button type="button" class="btn'+(ui.gap?' primary':'')+'" id="gap27">Solo los que faltan ('+gapN+')</button></div>';
-  h += '<div class="scroll"><table class="ls pl27"><thead><tr><th>Equipo (base 2026)</th><th title="Nivel proyectado con la posición al '+FECHA+'">Nivel 2027</th><th title="Jugadores en la lista de buena fe 2026">Plantel 2026</th><th>De la categoría en 2027</th><th>Estado</th><th>Candidatos del club para sumar</th></tr></thead><tbody>';
+  h += '<div class="scroll"><table class="ls pl27"><thead><tr><th>Equipo (base 2026)</th><th title="Nivel proyectado con la posición al '+FECHA+'">Nivel 2027</th><th title="Jugadores en la lista de buena fe 2026">Plantel 2026</th><th title="Jugadores del plantel con al menos un partido jugado en 2026 (sin contar WO)">Jugaron en 2026</th><th>De la categoría en 2027</th><th>Estado</th><th>Candidatos del club para sumar</th></tr></thead><tbody>';
   shown.forEach(function(r){
     var t=r.t;
     var candH = r.ok ? '<span class="cand">–</span>' : (r.cand.length ? r.cand.slice(0,LIM).map(pn).join('')+(r.cand.length>LIM ? '<span class="cand">+'+(r.cand.length-LIM)+' más</span>' : '') : '<span class="cand">Ninguno en el club</span>');
     var nvH = r.nv.ch==='A' ? '↑ '+esc(r.nv.n) : r.nv.ch==='D' ? '↓ '+esc(r.nv.n) : esc(r.nv.n)+(r.nv.ch==='P' ? ' <span class="cand">(a definir)</span>' : '');
+    var jug = r.roster.filter(function(p){return tinfo(p,t.id).played;}).sort(function(a,b){return a.n.localeCompare(b.n,'es');});
+    var playH = jug.length ? jug.map(function(p){ return '<span class="pn"><button type="button" class="link" data-player="'+p.i+'">'+esc(p.n)+'</button> <span class="mk pj">'+age27(p)+' a</span>'+(inBand(p,r.n)?' <span class="mk cp" title="De la categoría en 2027">cat.</span>':'')+'</span>'; }).join('') : '<span class="cand">Ninguno</span>';
     h += '<tr><th class="nm" scope="row"><button type="button" class="link" data-team="'+t.id+'">'+esc(label(t))+'</button><div class="cand">'+esc(t.torneo)+' · edades '+r.n+' a '+(r.n+BANDA-1)+'</div></th>'+
-      '<td class="nv">'+nvH+'</td><td class="num">'+r.roster.length+'</td><td>'+(r.inb.length ? r.inb.map(pn).join('') : '<span class="cand">Ninguno</span>')+'</td>'+
+      '<td class="nv">'+nvH+'</td><td class="num">'+r.roster.length+'</td><td>'+playH+'</td><td>'+(r.inb.length ? r.inb.map(pn).join('') : '<span class="cand">Ninguno</span>')+'</td>'+
       '<td>'+(r.ok ? '<span class="rs a">Cubierto</span>' : '<span class="rs d">Falta jugador</span>')+'</td><td>'+candH+'</td></tr>';
   });
   h += '</tbody></table></div><p class="cand" style="padding:10px 14px;margin:0">Libres y Menores ('+otros+' equipos 2026) no tienen regla de categoría y no se listan.</p>';
